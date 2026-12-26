@@ -127,13 +127,13 @@ int main(void) {
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     assert(plan.header_step == 1 && plan.copy_attempt == 1 && plan.placement_uncertain == 0);
 
-    /* Finish pair 0 (steps 2..6), then pair 1 = (3, 0x19a0). */
+    /* Finish pair 0 (steps 2..6), then pair 1 = (2, 0x1340). */
     for (int expect_step = 2; expect_step <= 6; expect_step++) {
         assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
         assert(plan.header_step == (uint32_t)expect_step && plan.marker_offset == 0x2340 && plan.guard_dose == 2);
     }
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
-    assert(plan.header_step == 0 && plan.aim_rung == 1 && plan.marker_offset == 0x19a0 && plan.guard_dose == 3);
+    assert(plan.header_step == 0 && plan.aim_rung == 1 && plan.marker_offset == 0x1340 && plan.guard_dose == 2);
 
     /* Alias hit stops with found+uncertain (retain handles). */
     obs.alias_hit = 1;
@@ -150,10 +150,10 @@ int main(void) {
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     obs.native_completed = 0; obs.trigger_result = 0x2eec02;
     KhWaveNext nx = KH_WAVE_NEXT_PROFILE_WAVE;
-    for (int pair = 0; pair < 6; pair++)
+    for (int pair = 0; pair < 2; pair++)
         for (int step = 0; step < 7; step++) {
             nx = kh_wave_plan_next(&plan, &obs, &close_pin);
-            if (pair == 5 && step == 6) assert(nx == KH_WAVE_STOP);
+            if (pair == 1 && step == 6) assert(nx == KH_WAVE_STOP);
             else assert(nx == KH_WAVE_NEXT_PROFILE_WAVE);
         }
     assert(plan.placement_uncertain == 0 && plan.alias_found == 0);

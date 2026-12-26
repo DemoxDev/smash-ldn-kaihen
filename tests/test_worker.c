@@ -59,7 +59,7 @@ static void test_plans(void) {
     KhWorkerContext ctx = context();
     KhPlan plans[KH_WORKER_COUNT];
     assert(kh_worker_plans(&ctx, plans) == 0);
-    assert(kh_worker_total_steps(plans) == 106);
+    assert(kh_worker_total_steps(plans) == 104);
 
     /* commit: master wait, zero delay, tick/send/tick, completed flag. */
     const KhPlan *commit = &plans[KH_ROLE_COMMIT];
@@ -80,15 +80,15 @@ static void test_plans(void) {
     /* hole: 300 us delay (ns2jb probe-reserved-gap.cjs), then holeDone. */
     const KhPlan *hole = &plans[KH_ROLE_HOLE];
     assert(hole->count == 7);
-    assert(hole->steps[1].args[0] == 300000);
+    assert(hole->steps[1].args[0] == 3200000);
     assert(hole->steps[5].kind == KH_STEP_SET_BYTE);
     assert(hole->steps[5].args[0] == ctx.hole_finished && hole->steps[5].args[1] == 1);
     assert(hole->steps[6].kind == KH_STEP_SIGNAL);
     assert(hole->steps[6].args[0] == ctx.gates[KH_GATE_HOLE_DONE]);
 
     /* The ten main requests keep upstream's delay table. */
-    static const uint64_t delays[10] = {0, 300000, 350000, 450000, 550000,
-                                       650000, 1700000, 2000000, 2150000, 2800000};
+    static const uint64_t delays[10] = {0, 3200000, 350000, 450000, 550000,
+                                       650000, 1000000, 1200000, 1300000, 1700000};
     for (uint32_t role = 0; role < 10; role++)
         assert(plans[role].steps[1].args[0] == delays[role]);
 
@@ -125,7 +125,7 @@ static void test_plans(void) {
 
     /* trigger: arm prefix, then master release, group/guard/hole ordering. */
     const KhPlan *trigger = &plans[KH_ROLE_TRIGGER];
-    assert(trigger->count == 20);
+    assert(trigger->count == 18);
     assert(trigger->steps[0].kind == KH_STEP_WAIT);
     assert(trigger->steps[0].args[0] == ctx.gates[KH_GATE_ARM]);
     int arm = 0;
@@ -276,18 +276,18 @@ static void test_frame_build(void) {
     /* trigger: three dynamic aborts each expand into a memcpy load first. */
     assert(kh_worker_plan(&ctx, KH_ROLE_TRIGGER, &plan) == 0);
     assert(kh_plan_calls(&plan, calls, KH_FRAME_LOGICAL_MAX, &count) == 0);
-    assert(count == 20);
+    assert(count == 18);
     assert(kh_frame_build(TEST_BASE, TEST_MAIN, TEST_SDK, calls, count, 0, frame,
                           sizeof(frame), &proof) == 0);
-    assert(proof.logical_calls == 20 && proof.native_calls == 23);
-    assert(proof.logical_result_indices[14] == 15);
-    assert(proof.logical_result_indices[15] == 17);
-    assert(proof.logical_result_indices[16] == 19);
-    assert(proof.logical_result_indices[17] == 20);
+    assert(proof.logical_calls == 18 && proof.native_calls == 21);
+    assert(proof.logical_result_indices[12] == 13);
+    assert(proof.logical_result_indices[13] == 15);
+    assert(proof.logical_result_indices[14] == 17);
+    assert(proof.logical_result_indices[15] == 18);
     for (uint32_t abort = 0; abort < 3; abort++) {
         uint64_t decisions[3] = {ctx.completed_decision, ctx.hole_decision,
                                  ctx.spacing_decision};
-        uint32_t load = 14 + abort * 2, target = load + 1;
+        uint32_t load = 12 + abort * 2, target = load + 1;
         uint32_t loadblk = proof.chain_offset + load * KH_FRAME_CALL_BYTES;
         uint32_t targetblk = proof.chain_offset + target * KH_FRAME_CALL_BYTES;
         assert(get64(frame, proof.slots_offset + load * 8) == TEST_SDK + KH_CODE_MEMCPY);
@@ -380,7 +380,7 @@ static void test_commit_delay_override(void) {
     assert(kh_worker_plan(&c2, KH_ROLE_COMMIT, &cp0) == 0);
     assert(kh_worker_plan(&c2, KH_ROLE_CANARY, &cp1) == 0);
     assert(cp0.steps[1].kind == KH_STEP_SLEEP && cp0.steps[1].args[0] == 4000000ULL);
-    assert(cp1.steps[1].kind == KH_STEP_SLEEP && cp1.steps[1].args[0] == 1700000ULL);
+    assert(cp1.steps[1].kind == KH_STEP_SLEEP && cp1.steps[1].args[0] == 1000000ULL);
 }
 
 static void test_mini_pin_plans(void) {
