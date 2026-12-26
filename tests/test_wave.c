@@ -127,6 +127,11 @@ int main(void) {
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     assert(plan.extent_attempt == 3 && plan.placement_uncertain == 0);
 
+    /* Directory hit (result 0, type 0: assembly short of marker) retries extent safely. */
+    obs.trigger_result = 0; obs.trigger_type = 0;
+    assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
+    assert(plan.extent_attempt == 4 && plan.placement_uncertain == 0);
+
     /* Selected extent marker ends phase -> positive step 1. */
     obs.trigger_result = 0; obs.trigger_type = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
