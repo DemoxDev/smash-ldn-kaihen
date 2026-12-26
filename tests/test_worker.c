@@ -107,15 +107,15 @@ static void test_plans(void) {
     assert(release->steps[release->count - 1].args[0] ==
            ctx.gates[KH_GATE_GROUP_RELEASED]);
 
-    /* guard0 waits the group and sleeps zero; guard1 sleeps 150 us and launches. */
+    /* guard0 waits the group and sleeps 100 us; guard1 sleeps 200 us and launches. */
     const KhPlan *guard0 = &plans[KH_ROLE_GUARD0];
     assert(guard0->count == 7);
     assert(guard0->steps[1].kind == KH_STEP_WAIT);
     assert(guard0->steps[1].args[0] == ctx.gates[KH_GATE_GROUP_RELEASED]);
-    assert(guard0->steps[2].args[0] == 0);
+    assert(guard0->steps[2].args[0] == 100000);
     const KhPlan *guard1 = &plans[KH_ROLE_GUARD1];
     assert(guard1->count == 9);
-    assert(guard1->steps[2].args[0] == 150000);
+    assert(guard1->steps[2].args[0] == 200000);
     int copy = step_index(guard1, "sampleReceiveOrder");
     int launch = step_index(guard1, "signal");
     assert(copy > 0 && launch > copy);
