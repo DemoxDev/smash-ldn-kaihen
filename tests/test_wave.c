@@ -102,7 +102,7 @@ int main(void) {
        Each pair takes 7 nul-write header steps; alias hit stops retained. */
     KhWavePlan plan;
     kh_wave_plan_init(&plan, 2, 3, 12);
-    assert(plan.extent_phase == 0 && plan.guard_dose == 2 && plan.burst_pages == 2 &&
+    assert(plan.extent_phase == 1 && plan.extent_attempt == 1 && plan.guard_dose == 2 && plan.burst_pages == 2 &&
            plan.marker_offset == 0x2340 && plan.header_step == 0 && plan.aim_rung == 0);
     KhWaveObs obs;
     memset(&obs, 0, sizeof(obs));
@@ -113,12 +113,27 @@ int main(void) {
     obs.pin_overlapped = 1;
     int close_pin = -1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
-    assert(plan.pin_cached == 1 && plan.copy_attempt == 1 && plan.header_step == 0 && close_pin == 0);
+    assert(plan.pin_cached == 1 && plan.extent_attempt == 1 && plan.copy_attempt == 0 && close_pin == 0);
 
-    /* Aborted wave retries same step/pair. */
+    /* Aborted extent wave retries extent. */
     memset(&obs, 0, sizeof(obs));
     obs.pin_result = 0; obs.canary_result = 0; obs.canary_type = 1;
     obs.trigger_result = 0x2eea02; obs.native_completed = 1;
+    assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
+    assert(plan.extent_attempt == 2 && plan.copy_attempt == 0);
+
+    /* Non-aborted extent miss (0x202) retries extent safely. */
+    obs.native_completed = 0; obs.trigger_result = 0x202; obs.trigger_type = 0;
+    assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
+    assert(plan.extent_attempt == 3 && plan.placement_uncertain == 0);
+
+    /* Selected extent marker ends phase -> positive step 1. */
+    obs.trigger_result = 0; obs.trigger_type = 1;
+    assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
+    assert(plan.extent_phase == 0 && plan.copy_attempt == 1 && plan.header_step == 0);
+
+    /* Aborted positive wave retries same step. */
+    obs.trigger_result = 0x2eea02; obs.trigger_type = 0; obs.native_completed = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     assert(plan.copy_attempt == 2 && plan.header_step == 0 && plan.marker_offset == 0x2340 && plan.guard_dose == 2);
 
@@ -148,7 +163,10 @@ int main(void) {
     obs.canary_result = 0; obs.canary_type = 1;
     obs.trigger_result = 0x2eea02; obs.native_completed = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
-    obs.native_completed = 0; obs.trigger_result = 0x2eec02;
+    obs.native_completed = 0; obs.trigger_result = 0; obs.trigger_type = 1;
+    assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
+    assert(plan.extent_phase == 0 && plan.copy_attempt == 1);
+    obs.trigger_result = 0x2eec02; obs.trigger_type = 0;
     KhWaveNext nx = KH_WAVE_NEXT_PROFILE_WAVE;
     for (int pair = 0; pair < 2; pair++)
         for (int step = 0; step < 7; step++) {
