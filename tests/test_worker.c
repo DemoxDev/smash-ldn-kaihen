@@ -80,15 +80,15 @@ static void test_plans(void) {
     /* hole: 300 us delay (ns2jb probe-reserved-gap.cjs), then holeDone. */
     const KhPlan *hole = &plans[KH_ROLE_HOLE];
     assert(hole->count == 7);
-    assert(hole->steps[1].args[0] == 3200000);
+    assert(hole->steps[1].args[0] == 300000);
     assert(hole->steps[5].kind == KH_STEP_SET_BYTE);
     assert(hole->steps[5].args[0] == ctx.hole_finished && hole->steps[5].args[1] == 1);
     assert(hole->steps[6].kind == KH_STEP_SIGNAL);
     assert(hole->steps[6].args[0] == ctx.gates[KH_GATE_HOLE_DONE]);
 
     /* The ten main requests keep upstream's delay table. */
-    static const uint64_t delays[10] = {0, 3200000, 350000, 450000, 550000,
-                                       650000, 1000000, 1200000, 1300000, 1700000};
+    static const uint64_t delays[10] = {0, 300000, 350000, 450000, 550000,
+                                       650000, 1700000, 2000000, 2150000, 2800000};
     for (uint32_t role = 0; role < 10; role++)
         assert(plans[role].steps[1].args[0] == delays[role]);
 
@@ -107,15 +107,15 @@ static void test_plans(void) {
     assert(release->steps[release->count - 1].args[0] ==
            ctx.gates[KH_GATE_GROUP_RELEASED]);
 
-    /* guard0 waits the group and sleeps 100 us; guard1 sleeps 200 us and launches. */
+    /* guard0 waits the group and sleeps zero; guard1 sleeps 150 us and launches. */
     const KhPlan *guard0 = &plans[KH_ROLE_GUARD0];
     assert(guard0->count == 7);
     assert(guard0->steps[1].kind == KH_STEP_WAIT);
     assert(guard0->steps[1].args[0] == ctx.gates[KH_GATE_GROUP_RELEASED]);
-    assert(guard0->steps[2].args[0] == 100000);
+    assert(guard0->steps[2].args[0] == 0);
     const KhPlan *guard1 = &plans[KH_ROLE_GUARD1];
     assert(guard1->count == 9);
-    assert(guard1->steps[2].args[0] == 200000);
+    assert(guard1->steps[2].args[0] == 150000);
     int copy = step_index(guard1, "sampleReceiveOrder");
     int launch = step_index(guard1, "signal");
     assert(copy > 0 && launch > copy);
@@ -380,7 +380,7 @@ static void test_commit_delay_override(void) {
     assert(kh_worker_plan(&c2, KH_ROLE_COMMIT, &cp0) == 0);
     assert(kh_worker_plan(&c2, KH_ROLE_CANARY, &cp1) == 0);
     assert(cp0.steps[1].kind == KH_STEP_SLEEP && cp0.steps[1].args[0] == 4000000ULL);
-    assert(cp1.steps[1].kind == KH_STEP_SLEEP && cp1.steps[1].args[0] == 1000000ULL);
+    assert(cp1.steps[1].kind == KH_STEP_SLEEP && cp1.steps[1].args[0] == 1700000ULL);
 }
 
 static void test_mini_pin_plans(void) {
