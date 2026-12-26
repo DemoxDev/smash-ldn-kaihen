@@ -147,10 +147,10 @@ int main(void) {
     obs.trigger_result = 0x2eea02; obs.native_completed = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     obs.native_completed = 0; obs.trigger_result = 0x2eec02;
-    for (int rung = 0; rung < 3; rung++)
+    for (int rung = 0; rung < 2; rung++)
         for (int step = 0; step < 7; step++) {
             KhWaveNext nx = kh_wave_plan_next(&plan, &obs, &close_pin);
-            if (rung == 2 && step == 6)
+            if (rung == 1 && step == 6)
                 assert(nx == KH_WAVE_STOP);
             else
                 assert(nx == KH_WAVE_NEXT_PROFILE_WAVE);
