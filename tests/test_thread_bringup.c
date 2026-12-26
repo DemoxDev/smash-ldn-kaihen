@@ -660,8 +660,13 @@ static void test_wave(void) {
         assert(kh_tb_frame_written(&tb, 1) == 0);
     }
     assert(tb.phase == KH_TB_PHASE_CREATE);
-    for (uint32_t i = 0; i < KH_TB_MAX; i++)
+    for (uint32_t i = 0; i < KH_TB_MAX; i++) {
         assert(kh_tb_created(&tb, 0, TEST_THREAD + i * 8, KH_FRAME_SENTINEL) == 0);
+        assert(tb.phase == KH_TB_PHASE_CREATE && tb.create_stage == 1 && tb.current == i);
+        assert(kh_tb_pincore_handle(&tb, 0x9000 + i) == 0);
+        assert(tb.create_stage == 2 && tb.kernel_handle[i] == 0x9000 + i);
+        assert(kh_tb_pincore_done(&tb) == 0);
+    }
     assert(tb.phase == KH_TB_PHASE_SIGNAL);
     /* One ARM signal releases the trigger, which signals master itself. */
     assert(kh_tb_signaled(&tb, 1) == 0);
@@ -680,8 +685,13 @@ static void test_wave(void) {
         assert(kh_tb_frame(&tb, i, TEST_MAIN, TEST_SDK, frame, sizeof(frame), &proof) == 0);
         assert(kh_tb_frame_written(&tb, 1) == 0);
     }
-    for (uint32_t i = 0; i < KH_TB_MAX; i++)
+    for (uint32_t i = 0; i < KH_TB_MAX; i++) {
         assert(kh_tb_created(&tb, 0, TEST_THREAD + i * 8, KH_FRAME_SENTINEL) == 0);
+        assert(tb.phase == KH_TB_PHASE_CREATE && tb.create_stage == 1 && tb.current == i);
+        assert(kh_tb_pincore_handle(&tb, 0x9000 + i) == 0);
+        assert(tb.create_stage == 2 && tb.kernel_handle[i] == 0x9000 + i);
+        assert(kh_tb_pincore_done(&tb) == 0);
+    }
     assert(kh_tb_signaled(&tb, 1) == 0);
     for (uint32_t i = 0; i < KH_TB_MAX; i++) assert(kh_tb_polled(&tb, 1, 1) == 0);
     for (uint32_t i = 0; i < KH_TB_MAX; i++)
@@ -735,8 +745,13 @@ static void test_wave(void) {
         assert(kh_tb_frame(&tb, i, TEST_MAIN, TEST_SDK, frame, sizeof(frame), &proof) == 0);
         assert(kh_tb_frame_written(&tb, 1) == 0);
     }
-    for (uint32_t i = 0; i < KH_TB_MAX; i++)
+    for (uint32_t i = 0; i < KH_TB_MAX; i++) {
         assert(kh_tb_created(&tb, 0, TEST_THREAD + i * 8, KH_FRAME_SENTINEL) == 0);
+        assert(tb.phase == KH_TB_PHASE_CREATE && tb.create_stage == 1 && tb.current == i);
+        assert(kh_tb_pincore_handle(&tb, 0x9000 + i) == 0);
+        assert(tb.create_stage == 2 && tb.kernel_handle[i] == 0x9000 + i);
+        assert(kh_tb_pincore_done(&tb) == 0);
+    }
     assert(kh_tb_signaled(&tb, 1) == 0);
     for (uint32_t i = 0; i < KH_TB_MAX; i++) assert(kh_tb_polled(&tb, 1, 1) == 0);
     for (uint32_t i = 0; i < KH_TB_MAX; i++)
