@@ -97,12 +97,13 @@ int main(void) {
     assert(close_count == 21 && closes7[13] == 0x201 && closes7[19] == 0x207 &&
            closes7[20] == 0x301);
 
-    /* Campaign planner: pin qualification, then bedropFS alias-header steps:
-       7 nul-write waves per aim rung (0x670, 0x1670, 0x2340), slot-0 readback
-       after each non-aborted wave decides hit vs advance. */
+    /* Campaign planner: matched (dose, aim) pairs from bedropFS predictMarkerOffset:
+       run3: (2,0x2340)(3,0x19a0)(4,0x1670); run2: (2,0x1340)(3,0x9a0)(4,0x670).
+       Each pair takes 7 nul-write header steps; alias hit stops retained. */
     KhWavePlan plan;
     kh_wave_plan_init(&plan, 2, 3, 12);
-    assert(plan.extent_phase == 0 && plan.marker_offset == 0x670 && plan.header_step == 0 && plan.aim_rung == 0);
+    assert(plan.extent_phase == 0 && plan.guard_dose == 2 && plan.burst_pages == 2 &&
+           plan.marker_offset == 0x2340 && plan.header_step == 0 && plan.aim_rung == 0);
     KhWaveObs obs;
     memset(&obs, 0, sizeof(obs));
     obs.pin_result = 0; obs.pin_moves = 1; obs.pin_handle = 0x777;
@@ -114,32 +115,33 @@ int main(void) {
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     assert(plan.pin_cached == 1 && plan.copy_attempt == 1 && plan.header_step == 0 && close_pin == 0);
 
-    /* Aborted wave retries same header step. */
+    /* Aborted wave retries same step/pair. */
     memset(&obs, 0, sizeof(obs));
     obs.pin_result = 0; obs.canary_result = 0; obs.canary_type = 1;
     obs.trigger_result = 0x2eea02; obs.native_completed = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
-    assert(plan.copy_attempt == 2 && plan.header_step == 0 && plan.marker_offset == 0x670);
+    assert(plan.copy_attempt == 2 && plan.header_step == 0 && plan.marker_offset == 0x2340 && plan.guard_dose == 2);
 
-    /* Non-aborted miss advances header step, resets per-step copy count. */
+    /* Non-aborted miss advances header step within pair. */
     obs.native_completed = 0; obs.trigger_result = 0x2eec02;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     assert(plan.header_step == 1 && plan.copy_attempt == 1 && plan.placement_uncertain == 0);
 
-    /* Drive remaining steps of rung 0, then rung 1. */
+    /* Finish pair 0 (steps 2..6), then pair 1 = (3, 0x19a0). */
     for (int expect_step = 2; expect_step <= 6; expect_step++) {
         assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
-        assert(plan.header_step == (uint32_t)expect_step && plan.marker_offset == 0x670);
+        assert(plan.header_step == (uint32_t)expect_step && plan.marker_offset == 0x2340 && plan.guard_dose == 2);
     }
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
-    assert(plan.header_step == 0 && plan.aim_rung == 1 && plan.marker_offset == 0x1670);
+    assert(plan.header_step == 0 && plan.aim_rung == 1 && plan.marker_offset == 0x19a0 && plan.guard_dose == 3);
 
     /* Alias hit stops with found+uncertain (retain handles). */
     obs.alias_hit = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_STOP);
     assert(plan.alias_found == 1 && plan.placement_uncertain == 1);
+    obs.alias_hit = 0;
 
-    /* Exhaust all rungs -> clean stop. */
+    /* Exhaust all six pairs -> clean stop. */
     kh_wave_plan_init(&plan, 2, 3, 12);
     memset(&obs, 0, sizeof(obs));
     obs.pin_result = 0; obs.pin_moves = 1; obs.pin_handle = 0x778; obs.pin_overlapped = 1;
@@ -147,13 +149,12 @@ int main(void) {
     obs.trigger_result = 0x2eea02; obs.native_completed = 1;
     assert(kh_wave_plan_next(&plan, &obs, &close_pin) == KH_WAVE_NEXT_PROFILE_WAVE);
     obs.native_completed = 0; obs.trigger_result = 0x2eec02;
-    for (int rung = 0; rung < 2; rung++)
+    KhWaveNext nx = KH_WAVE_NEXT_PROFILE_WAVE;
+    for (int pair = 0; pair < 6; pair++)
         for (int step = 0; step < 7; step++) {
-            KhWaveNext nx = kh_wave_plan_next(&plan, &obs, &close_pin);
-            if (rung == 1 && step == 6)
-                assert(nx == KH_WAVE_STOP);
-            else
-                assert(nx == KH_WAVE_NEXT_PROFILE_WAVE);
+            nx = kh_wave_plan_next(&plan, &obs, &close_pin);
+            if (pair == 5 && step == 6) assert(nx == KH_WAVE_STOP);
+            else assert(nx == KH_WAVE_NEXT_PROFILE_WAVE);
         }
     assert(plan.placement_uncertain == 0 && plan.alias_found == 0);
 
