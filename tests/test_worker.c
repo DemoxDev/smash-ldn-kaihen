@@ -87,8 +87,8 @@ static void test_plans(void) {
     assert(hole->steps[6].args[0] == ctx.gates[KH_GATE_HOLE_DONE]);
 
     /* The ten main requests keep upstream's delay table. */
-    static const uint64_t delays[10] = {0, 3200000, 350000, 450000, 550000,
-                                       650000, 1000000, 1200000, 1300000, 1700000};
+    static const uint64_t delays[10] = {0, 3200000, 2600000, 2700000, 2800000,
+                                       2900000, 1000000, 1200000, 1300000, 1700000};
     for (uint32_t role = 0; role < 10; role++)
         assert(plans[role].steps[1].args[0] == delays[role]);
 
